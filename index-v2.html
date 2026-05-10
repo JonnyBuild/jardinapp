@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Assistant Arrosage — volks.eco</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💦</text></svg>">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        :root {
+            --jaune: #fdc810;
+            --bleu: #199ae6;
+            --vert: #91cf51;
+            --gris: #4d4d4d;
+            --gris-clair: #f8f9fa;
+            --blanc: #ffffff;
+            --noir: #2d2d2d;
+            --text-light: #666666;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--blanc);
+            color: var(--noir);
+            line-height: 1.6;
+            font-size: 15px;
+        }
+        
+        h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; }
+        [x-cloak] { display: none !important; }
+        
+        .wizard-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+        }
+        
+        /* Progress */
+        .progress-container {
+            background: var(--bleu);
+            padding: 0.75rem 1rem;
+        }
+        .progress-steps {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .progress-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            opacity: 0.5;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .progress-step.active, .progress-step.done { opacity: 1; }
+        .progress-dot {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .progress-step.active .progress-dot {
+            background: var(--jaune);
+            border-color: var(--blanc);
+            transform: scale(1.1);
+        }
+        .progress-step.done .progress-dot { background: var(--vert); }
+        .progress-label {
+            font-size: 0.7rem;
+            color: var(--blanc);
+            font-weight: 500;
+        }
+        
+        /* Main content */
+        .wizard-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 1rem;
+            max-width: 640px;
+            margin: 0 auto;
+            width: 100%;
+            overflow-y: auto;
+        }
+        
+        .step-header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .step-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+        .step-title {
+            font-size: clamp(1.25rem, 4vw, 1.5rem);
+            color: var(--gris);
+            margin-bottom: 0.25rem;
+        }
+        .step-subtitle {
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        
+        /* Cards */
+        .card {
+            background: var(--blanc);
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            transition: all 0.2s;
+        }
+        .card:hover, .card:focus-within {
+            border-color: var(--vert);
+            box-shadow: 0 4px 12px rgba(145, 207, 81, 0.15);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+        .card-title {
+            font-weight: 600;
+            color: var(--gris);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        /* Form elements */
+        .form-group { margin-bottom: 0.75rem; }
+        .form-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-light);
+            margin-bottom: 0.25rem;
+        }
+        .form-input, .form-select {
+            width: 100%;
+            padding: 0.6rem 0.75rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+            background: var(--blanc);
+        }
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--bleu);
+        }
+        .form-input::placeholder { color: #9ca3af; }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+        .form-row-3 {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 0.5rem;
+        }
+        
+        /* Source buttons */
+        .source-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .source-btn {
+            padding: 0.75rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            background: var(--blanc);
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .source-btn:hover { border-color: var(--bleu); }
+        .source-btn.selected {
+            border-color: var(--bleu);
+            background: rgba(25, 154, 230, 0.1);
+        }
+        .source-btn .icon { font-size: 1.5rem; display: block; margin-bottom: 0.25rem; }
+        .source-btn .label { font-size: 0.85rem; font-weight: 500; color: var(--gris); }
+        
+        /* Parcelle card */
+        .parcelle-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .parcelle-num {
+            width: 28px;
+            height: 28px;
+            background: var(--bleu);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .parcelle-name {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--gris);
+        }
+        .parcelle-name:focus { outline: none; }
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            font-size: 1.25rem;
+            cursor: pointer;
+            opacity: 0.5;
+            padding: 0.25rem;
+        }
+        .delete-btn:hover { opacity: 1; }
+        
+        /* Plante row */
+        .plante-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 0.5rem;
+            align-items: end;
+            padding: 0.5rem;
+            background: var(--gris-clair);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+        }
+        .plante-row .form-input, .plante-row .form-select {
+            padding: 0.4rem 0.5rem;
+            font-size: 0.85rem;
+        }
+        .plante-delete {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 0.4rem;
+        }
+        .plante-delete:hover { color: #ef4444; }
+        
+        /* Add buttons */
+        .add-btn {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px dashed #d1d5db;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-light);
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .add-btn:hover {
+            border-color: var(--vert);
+            color: var(--vert);
+        }
+        .add-btn-small {
+            padding: 0.5rem;
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+        
+        /* Info box */
+        .info-box {
+            background: rgba(25, 154, 230, 0.1);
+            border-left: 3px solid var(--bleu);
+            padding: 0.75rem 1rem;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+            color: var(--gris);
+            margin-bottom: 1rem;
+        }
+        
+        /* Summary stats */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .stat-box {
+            background: var(--blanc);
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+        .stat-box.primary { background: var(--bleu); color: white; border-color: var(--bleu); }
+        .stat-box.success { background: var(--vert); color: white; border-color: var(--vert); }
+        .stat-value { font-size: 1.25rem; font-weight: 700; }
+        .stat-label { font-size: 0.7rem; opacity: 0.8; }
+        
+        /* Goutteur selector */
+        .goutteur-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+        .goutteur-btn {
+            padding: 0.6rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            background: var(--blanc);
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        .goutteur-btn:hover { border-color: var(--bleu); }
+        .goutteur-btn.selected {
+            border-color: var(--vert);
+            background: rgba(145, 207, 81, 0.1);
+        }
+        .goutteur-name { font-weight: 500; font-size: 0.85rem; color: var(--gris); }
+        .goutteur-info { font-size: 0.75rem; color: var(--text-light); }
+        
+        /* Planning */
+        .planning-grid {
+            display: grid;
+            grid-template-columns: auto 1fr 1fr;
+            gap: 0.25rem 0.5rem;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+        .planning-day {
+            font-weight: 500;
+            color: var(--gris);
+            padding: 0.25rem 0;
+        }
+        .planning-input {
+            padding: 0.4rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+        .planning-input:focus { outline: none; border-color: var(--bleu); }
+        
+        /* Results */
+        .result-section {
+            background: var(--blanc);
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+        .result-header {
+            background: var(--gris);
+            color: white;
+            padding: 0.6rem 1rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.6rem 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 0.9rem;
+        }
+        .result-row:last-child { border-bottom: none; }
+        .result-label { color: var(--text-light); }
+        .result-value { font-weight: 600; color: var(--bleu); }
+        
+        /* Pump card */
+        .pump-card {
+            background: linear-gradient(135deg, var(--bleu) 0%, #1580c7 100%);
+            border-radius: 12px;
+            padding: 1rem;
+            color: white;
+            margin-bottom: 1rem;
+        }
+        .pump-card h3 { margin-bottom: 0.75rem; font-size: 1rem; }
+        .pump-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            text-align: center;
+        }
+        .pump-stat-value { font-size: 1.5rem; font-weight: 700; }
+        .pump-stat-label { font-size: 0.7rem; opacity: 0.8; }
+        
+        /* Inventory */
+        .inventory-table {
+            width: 100%;
+            font-size: 0.85rem;
+        }
+        .inventory-table th {
+            background: var(--gris-clair);
+            padding: 0.5rem;
+            text-align: left;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--text-light);
+        }
+        .inventory-table td {
+            padding: 0.5rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .inventory-qty {
+            background: var(--jaune);
+            color: var(--gris);
+            font-weight: 700;
+            padding: 0.15rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+        
+        /* Consumption */
+        .consumption-card {
+            background: linear-gradient(135deg, var(--vert) 0%, #7ab841 100%);
+            border-radius: 12px;
+            padding: 1rem;
+            color: white;
+            margin-bottom: 1rem;
+        }
+        .consumption-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-top: 0.75rem;
+        }
+        .consumption-item { text-align: center; }
+        .consumption-value { font-size: 1.25rem; font-weight: 700; }
+        .consumption-label { font-size: 0.75rem; opacity: 0.9; }
+        
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            font-family: inherit;
+            font-weight: 600;
+            border-radius: 50px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-bleu {
+            background: var(--bleu);
+            color: white;
+            border: 2px solid var(--bleu);
+        }
+        .btn-bleu:hover { background: #1580c7; }
+        .btn-bleu:disabled {
+            background: #d1d5db;
+            border-color: #d1d5db;
+            cursor: not-allowed;
+        }
+        .btn-outline {
+            background: transparent;
+            color: var(--text-light);
+            border: 2px solid #d1d5db;
+        }
+        .btn-outline:hover { border-color: var(--gris); color: var(--gris); }
+        .btn-vert {
+            background: var(--vert);
+            color: white;
+            border: 2px solid var(--vert);
+        }
+        .btn-vert:hover { background: #7ab841; }
+        
+        /* Navigation */
+        .wizard-nav {
+            padding: 0.75rem 1rem;
+            background: var(--blanc);
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            gap: 0.75rem;
+        }
+        .wizard-nav .btn { flex: 1; }
+        
+        /* Mobile */
+        @media (max-width: 480px) {
+            .progress-steps { gap: 1rem; }
+            .progress-dot { width: 32px; height: 32px; }
+            .form-row, .form-row-3 { grid-template-columns: 1fr; }
+            .plante-row { grid-template-columns: 1fr 1fr; }
+            .stats-row { grid-template-columns: 1fr; }
+            .pump-stats, .consumption-grid { grid-template-columns: 1fr; }
+            .goutteur-grid { grid-template-columns: 1fr; }
+        }
+        
+        /* Print */
+        @media print {
+            .progress-container, .wizard-nav { display: none; }
+            .wizard-content { max-width: none; padding: 1rem; }
+        }
+    </style>
+</head>
+<body x-data="arrosageApp()" x-init="init()">
+    <div class="wizard-container" x-cloak>
+        
+        <!-- Progress -->
+        <div class="progress-container" x-show="step > 0">
+            <div class="progress-steps">
+                <div class="progress-step" :class="{ active: step === 1, done: step > 1 }" @click="step > 1 && (step = 1)">
+                    <div class="progress-dot">🌱</div>
+                    <span class="progress-label">Jardin</span>
+                </div>
+                <div class="progress-step" :class="{ active: step === 2, done: step > 2 }" @click="step > 2 && (step = 2)">
+                    <div class="progress-dot">🔀</div>
+                    <span class="progress-label">Choix</span>
+                </div>
+                <div class="progress-step" :class="{ active: step === 3 }">
+                    <div class="progress-dot">📋</div>
+                    <span class="progress-label">Dimensions</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Content -->
+        <div class="wizard-content">
+            
+            <!-- STEP 0: Accueil -->
+            <template x-if="step === 0">
+                <div style="display:flex;flex-direction:column;justify-content:center;flex:1">
+                    <div class="step-header">
+                        <div class="step-icon" style="font-size:3.5rem">💦</div>
+                        <h1 class="step-title">Assistant d'Arrosage</h1>
+                        <p class="step-subtitle">Dimensionnez votre réseau comme un pro</p>
+                    </div>
+                    
+                    <div class="card" style="border-left:3px solid var(--bleu)">
+                        <div class="card-title" style="margin-bottom:0.5rem">📋 Ce que fait cet outil</div>
+                        <ul style="margin-left:1.25rem;color:var(--text-light);font-size:0.9rem">
+                            <li>Calcule les <strong>diamètres de tuyaux</strong></li>
+                            <li>Recommande la <strong>pompe adaptée</strong></li>
+                            <li>Génère votre <strong>liste de courses</strong></li>
+                        </ul>
+                    </div>
+                    
+                    <div class="card" style="border-left:3px solid var(--vert)">
+                        <div class="card-title" style="margin-bottom:0.5rem">✅ Ce dont vous avez besoin</div>
+                        <ul style="margin-left:1.25rem;color:var(--text-light);font-size:0.9rem">
+                            <li>Votre <strong>source d'eau</strong> (réseau, puits...)</li>
+                            <li>Les <strong>zones à arroser</strong> et plantes</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="stats-row" style="margin-top:1rem">
+                        <div class="stat-box"><div style="font-size:1.5rem">🔧</div><div class="stat-label">Diamètres</div></div>
+                        <div class="stat-box"><div style="font-size:1.5rem">⚡</div><div class="stat-label">Pompe</div></div>
+                        <div class="stat-box"><div style="font-size:1.5rem">🛒</div><div class="stat-label">Matériel</div></div>
+                    </div>
+                </div>
+            </template>
+            
+            <!-- STEP 1: Jardin -->
+            <template x-if="step === 1">
+                <div>
+                    <div class="step-header">
+                        <div class="step-icon">🌱</div>
+                        <h1 class="step-title">Votre jardin</h1>
+                        <p class="step-subtitle">Source d'eau et zones à arroser</p>
+                    </div>
+                    
+                    <!-- Source d'eau -->
+                    <div class="card">
+                        <div class="card-title">💧 Source d'eau</div>
+                        <div class="source-grid" style="margin-top:0.75rem">
+                            <button class="source-btn" :class="{ selected: source.type === 'reseau' }" @click="source.type = 'reseau'">
+                                <span class="icon">🚰</span>
+                                <span class="label">Réseau</span>
+                            </button>
+                            <button class="source-btn" :class="{ selected: source.type === 'puits' }" @click="source.type = 'puits'">
+                                <span class="icon">🪣</span>
+                                <span class="label">Puits</span>
+                            </button>
+                            <button class="source-btn" :class="{ selected: source.type === 'forage' }" @click="source.type = 'forage'">
+                                <span class="icon">🔩</span>
+                                <span class="label">Forage</span>
+                            </button>
+                            <button class="source-btn" :class="{ selected: source.type === 'etang' }" @click="source.type = 'etang'">
+                                <span class="icon">🏞️</span>
+                                <span class="label">Étang</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Pression réseau -->
+                        <div class="form-group" x-show="source.type === 'reseau'">
+                            <label class="form-label">Pression disponible</label>
+                            <div style="display:flex;gap:0.5rem;align-items:center">
+                                <input type="number" class="form-input" x-model.number="source.pression" placeholder="3" style="width:80px">
+                                <span style="color:var(--text-light)">bar</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Profondeur puits/forage -->
+                        <div class="form-group" x-show="source.type === 'puits' || source.type === 'forage'">
+                            <label class="form-label">Profondeur</label>
+                            <div style="display:flex;gap:0.5rem;align-items:center">
+                                <input type="number" class="form-input" x-model.number="source.profondeur" :placeholder="source.type === 'puits' ? '10' : '25'" style="width:80px">
+                                <span style="color:var(--text-light)">mètres</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Hauteur étang -->
+                        <div class="form-group" x-show="source.type === 'etang'">
+                            <label class="form-label">Hauteur d'aspiration</label>
+                            <div style="display:flex;gap:0.5rem;align-items:center">
+                                <input type="number" class="form-input" x-model.number="source.hauteur" placeholder="2" style="width:80px">
+                                <span style="color:var(--text-light)">mètres</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Parcelles -->
+                    <template x-for="(parcelle, pi) in parcelles" :key="parcelle.id">
+                        <div class="card">
+                            <div class="parcelle-header">
+                                <div class="parcelle-num" x-text="pi + 1"></div>
+                                <input type="text" class="parcelle-name" x-model="parcelle.nom" :placeholder="'Parcelle ' + (pi+1)">
+                                <button class="delete-btn" @click="removeParcelle(pi)" x-show="parcelles.length > 1">×</button>
+                            </div>
+                            
+                            <!-- Plantes -->
+                            <template x-for="(plante, pli) in parcelle.plantes" :key="pli">
+                                <div class="plante-row">
+                                    <div>
+                                        <label class="form-label">Type</label>
+                                        <select class="form-select" x-model="plante.type" @change="updatePlanteDefaults(plante)">
+                                            <template x-for="p in plantesTypes" :key="p.id">
+                                                <option :value="p.id" x-text="p.nom"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Nombre</label>
+                                        <input type="number" class="form-input" x-model.number="plante.nombre" min="1" placeholder="10">
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Écart (cm)</label>
+                                        <input type="number" class="form-input" x-model.number="plante.ecart" min="10" placeholder="40">
+                                    </div>
+                                    <button class="plante-delete" @click="parcelle.plantes.splice(pli, 1)">×</button>
+                                </div>
+                            </template>
+                            
+                            <button class="add-btn add-btn-small" @click="addPlante(parcelle)">
+                                + Ajouter des plantes
+                            </button>
+                        </div>
+                    </template>
+                    
+                    <button class="add-btn" @click="addParcelle()">
+                        + Ajouter une parcelle
+                    </button>
+                    
+                    <!-- Résumé -->
+                    <div class="stats-row" style="margin-top:1rem">
+                        <div class="stat-box primary">
+                            <div class="stat-value" x-text="totalPoints"></div>
+                            <div class="stat-label">Points</div>
+                        </div>
+                        <div class="stat-box success">
+                            <div class="stat-value" x-text="parcelles.length"></div>
+                            <div class="stat-label">Parcelles</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" x-text="totalLongueur + 'm'"></div>
+                            <div class="stat-label">Longueur</div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            
+            <!-- STEP 2: Choix techniques -->
+            <template x-if="step === 2">
+                <div>
+                    <div class="step-header">
+                        <div class="step-icon">🔀</div>
+                        <h1 class="step-title">Choix techniques</h1>
+                        <p class="step-subtitle">Type d'arrosage et planning</p>
+                    </div>
+                    
+                    <!-- Type de goutteur -->
+                    <div class="card">
+                        <div class="card-title">💧 Type de point d'arrosage</div>
+                        <div class="goutteur-grid" style="margin-top:0.75rem">
+                            <template x-for="g in goutteurTypes" :key="g.id">
+                                <button class="goutteur-btn" :class="{ selected: config.goutteur === g.id }" @click="config.goutteur = g.id; config.debitGoutteur = g.debit">
+                                    <div class="goutteur-name" x-text="g.nom"></div>
+                                    <div class="goutteur-info" x-text="g.debit + ' L/h — ' + g.usage"></div>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    
+                    <!-- Pompe (si nécessaire) -->
+                    <div class="card" x-show="needsPump">
+                        <div class="card-title">⚡ Choix de pompe</div>
+                        <div style="margin-top:0.75rem">
+                            <template x-for="(p, i) in pumpOptions" :key="i">
+                                <button class="goutteur-btn" style="width:100%;margin-bottom:0.5rem" :class="{ selected: config.pumpChoice === i }" @click="config.pumpChoice = i">
+                                    <div class="goutteur-name" x-text="p.label"></div>
+                                    <div class="goutteur-info" x-text="p.flow + ' m³/h — ' + p.hmt + 'm HMT — ~' + p.power + 'W'"></div>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    
+                    <!-- Coûts optionnels -->
+                    <div class="card">
+                        <div class="card-title">💰 Coûts (optionnel)</div>
+                        <div class="form-row" style="margin-top:0.75rem">
+                            <div class="form-group" x-show="source.type === 'reseau'">
+                                <label class="form-label">Prix m³ eau</label>
+                                <div style="display:flex;gap:0.5rem;align-items:center">
+                                    <input type="number" class="form-input" x-model.number="config.prixEau" placeholder="4.50" step="0.1" style="width:80px">
+                                    <span style="color:var(--text-light)">€</span>
+                                </div>
+                            </div>
+                            <div class="form-group" x-show="needsPump">
+                                <label class="form-label">Prix kWh</label>
+                                <div style="display:flex;gap:0.5rem;align-items:center">
+                                    <input type="number" class="form-input" x-model.number="config.prixKwh" placeholder="0.25" step="0.01" style="width:80px">
+                                    <span style="color:var(--text-light)">€</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Planning -->
+                    <div class="card">
+                        <div class="card-title">📅 Planning hebdomadaire</div>
+                        <div class="planning-grid" style="margin-top:0.75rem">
+                            <div style="font-size:0.75rem;color:var(--text-light)"></div>
+                            <div style="font-size:0.75rem;color:var(--text-light);text-align:center">Heure</div>
+                            <div style="font-size:0.75rem;color:var(--text-light);text-align:center">Durée (min)</div>
+                            <template x-for="(jour, ji) in planning" :key="ji">
+                                <template x-fragment>
+                                    <div class="planning-day" x-text="jour.nom"></div>
+                                    <input type="time" class="planning-input" x-model="jour.heure" :disabled="!jour.actif">
+                                    <input type="number" class="planning-input" x-model.number="jour.duree" min="0" max="120" :disabled="!jour.actif" @click="jour.actif = true">
+                                </template>
+                            </template>
+                        </div>
+                        <div style="margin-top:0.75rem;text-align:center;color:var(--text-light);font-size:0.85rem">
+                            Total : <strong x-text="totalArrosageMin"></strong> min/semaine → <strong x-text="volumeSemaine.toFixed(1)"></strong> L
+                        </div>
+                    </div>
+                </div>
+            </template>
+            
+            <!-- STEP 3: Résultats -->
+            <template x-if="step === 3">
+                <div>
+                    <div class="step-header">
+                        <div class="step-icon">📋</div>
+                        <h1 class="step-title">Dimensions</h1>
+                        <p class="step-subtitle">Votre installation complète</p>
+                    </div>
+                    
+                    <!-- Source -->
+                    <div class="result-section">
+                        <div class="result-header">💧 Besoins hydrauliques</div>
+                        <div class="result-row">
+                            <span class="result-label">Débit nécessaire</span>
+                            <span class="result-value" x-text="results.debit + ' L/h (' + results.debitM3 + ' m³/h)'"></span>
+                        </div>
+                        <div class="result-row">
+                            <span class="result-label">Pression requise</span>
+                            <span class="result-value" x-text="results.pression + ' bar (' + results.hmt + 'm)'"></span>
+                        </div>
+                    </div>
+                    
+                    <!-- Pompe (si applicable) -->
+                    <div class="pump-card" x-show="needsPump">
+                        <h3>⚡ Pompe recommandée</h3>
+                        <div class="pump-stats">
+                            <div>
+                                <div class="pump-stat-value" x-text="results.pump.flow"></div>
+                                <div class="pump-stat-label">m³/h</div>
+                            </div>
+                            <div>
+                                <div class="pump-stat-value" x-text="results.pump.hmt"></div>
+                                <div class="pump-stat-label">m HMT</div>
+                            </div>
+                            <div>
+                                <div class="pump-stat-value" x-text="results.pump.power"></div>
+                                <div class="pump-stat-label">watts</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tuyaux -->
+                    <div class="result-section">
+                        <div class="result-header">🔧 Diamètres des tuyaux</div>
+                        <div class="result-row">
+                            <span class="result-label">Collecteur principal</span>
+                            <span class="result-value" x-text="'Ø' + results.collecteur.mm + 'mm (' + results.collecteur.pouces + ')'"></span>
+                        </div>
+                        <template x-for="(b, i) in results.branches" :key="i">
+                            <div class="result-row">
+                                <span class="result-label" x-text="'Branche ' + (i+1) + ' — ' + parcelles[i]?.nom"></span>
+                                <span class="result-value" x-text="'Ø' + b.mm + 'mm (' + b.pouces + ') × ' + b.longueur + 'm'"></span>
+                            </div>
+                        </template>
+                        <div class="result-row">
+                            <span class="result-label">Sous-branches (goutte-à-goutte)</span>
+                            <span class="result-value" x-text="'Ø16mm × ' + totalLongueur + 'm'"></span>
+                        </div>
+                    </div>
+                    
+                    <!-- Inventaire -->
+                    <div class="result-section">
+                        <div class="result-header">🛒 Liste de matériel</div>
+                        <table class="inventory-table">
+                            <thead>
+                                <tr><th>Composant</th><th>Qté</th><th>Taille</th></tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="item in results.inventory" :key="item.name">
+                                    <tr>
+                                        <td x-text="item.name"></td>
+                                        <td><span class="inventory-qty" x-text="item.qty"></span></td>
+                                        <td style="color:var(--text-light)" x-text="item.size"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Consommation -->
+                    <div class="consumption-card">
+                        <h3 style="font-size:1rem">📊 Consommation prévisionnelle</h3>
+                        <div class="consumption-grid">
+                            <div class="consumption-item">
+                                <div class="consumption-value" x-text="results.conso.eauMois + ' m³'"></div>
+                                <div class="consumption-label">Eau / mois</div>
+                            </div>
+                            <div class="consumption-item" x-show="needsPump">
+                                <div class="consumption-value" x-text="results.conso.elecMois + ' kWh'"></div>
+                                <div class="consumption-label">Électricité / mois</div>
+                            </div>
+                            <div class="consumption-item">
+                                <div class="consumption-value" x-text="results.conso.coutMois + ' €'"></div>
+                                <div class="consumption-label">Coût / mois</div>
+                            </div>
+                            <div class="consumption-item">
+                                <div class="consumption-value" x-text="results.conso.coutSaison + ' €'"></div>
+                                <div class="consumption-label">Coût / saison (6 mois)</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-vert" @click="window.print()" style="width:100%">
+                        🖨️ Imprimer / PDF
+                    </button>
+                </div>
+            </template>
+            
+        </div>
+        
+        <!-- Navigation -->
+        <nav class="wizard-nav">
+            <button class="btn btn-outline" @click="prevStep()" x-show="step > 1">← Retour</button>
+            <div x-show="step === 0 || step === 1" style="flex:1"></div>
+            <button class="btn btn-vert" @click="nextStep()" x-show="step === 0" style="flex:2">🌱 Commencer</button>
+            <button class="btn btn-bleu" @click="nextStep()" :disabled="!canProceed" x-show="step > 0 && step < 3">Suivant →</button>
+            <button class="btn btn-bleu" @click="restart()" x-show="step === 3">🔄 Recommencer</button>
+        </nav>
+        
+    </div>
+
+    <script>
+    const ENGINE = {
+        DIAMETERS: [
+            {ext:16, int:13, pouces:'1/2"'},
+            {ext:20, int:16, pouces:'1/2"'},
+            {ext:25, int:21, pouces:'3/4"'},
+            {ext:32, int:26, pouces:'1"'},
+            {ext:40, int:35, pouces:'1"1/4'},
+            {ext:50, int:44, pouces:'1"1/2'},
+            {ext:63, int:55, pouces:'2"'}
+        ],
+        VELOCITY: 1.2,
+        
+        section(d) { return Math.PI * (d/2) * (d/2); },
+        
+        findDiameter(flowLH) {
+            const flowM3s = flowLH / 3600000;
+            const sectionNeeded = flowM3s / this.VELOCITY * 1e6;
+            const dNeeded = 2 * Math.sqrt(sectionNeeded / Math.PI);
+            for (const d of this.DIAMETERS) if (d.int >= dNeeded) return d;
+            return this.DIAMETERS[this.DIAMETERS.length - 1];
+        },
+        
+        hmt(hauteur, longueur) {
+            return hauteur + 15 + 0.065 * longueur;
+        },
+        
+        power(flowM3h, hmt) {
+            return Math.round((1000 * 9.81 * (flowM3h/3600) * hmt) / 0.5);
+        }
+    };
+
+    function arrosageApp() {
+        return {
+            step: 0,
+            
+            // Source d'eau
+            source: {
+                type: 'reseau',
+                pression: 3,
+                profondeur: 10,
+                hauteur: 2
+            },
+            
+            // Parcelles et plantes
+            parcelles: [
+                { id: 1, nom: 'Potager', plantes: [{ type: 'tomates', nombre: 20, ecart: 50 }] }
+            ],
+            
+            plantesTypes: [
+                { id: 'tomates', nom: 'Tomates', debit: 2, ecart: 50 },
+                { id: 'salades', nom: 'Salades', debit: 1.5, ecart: 30 },
+                { id: 'courgettes', nom: 'Courgettes', debit: 4, ecart: 80 },
+                { id: 'fraisiers', nom: 'Fraisiers', debit: 1, ecart: 25 },
+                { id: 'haricots', nom: 'Haricots', debit: 2, ecart: 40 },
+                { id: 'arbustes', nom: 'Arbustes', debit: 4, ecart: 100 },
+                { id: 'fleurs', nom: 'Fleurs', debit: 2, ecart: 30 }
+            ],
+            
+            goutteurTypes: [
+                { id: 'simple', nom: 'Goutteur simple', debit: 2, usage: 'Potager' },
+                { id: 'reglable', nom: 'Goutteur réglable', debit: 4, usage: 'Polyvalent' },
+                { id: 'autoregulant', nom: 'Auto-régulant', debit: 2, usage: 'Pente' },
+                { id: 'micro90', nom: 'Micro-aspergeur 90°', debit: 40, usage: 'Massifs' },
+                { id: 'micro360', nom: 'Micro-aspergeur 360°', debit: 70, usage: 'Pelouse' },
+                { id: 'poreux', nom: 'Tuyau poreux', debit: 8, usage: 'Haies' }
+            ],
+            
+            config: {
+                goutteur: 'simple',
+                debitGoutteur: 2,
+                pumpChoice: 1,
+                prixEau: 4.5,
+                prixKwh: 0.25
+            },
+            
+            planning: [
+                { nom: 'Lun', heure: '06:00', duree: 30, actif: true },
+                { nom: 'Mar', heure: '', duree: 0, actif: false },
+                { nom: 'Mer', heure: '06:00', duree: 30, actif: true },
+                { nom: 'Jeu', heure: '', duree: 0, actif: false },
+                { nom: 'Ven', heure: '06:00', duree: 30, actif: true },
+                { nom: 'Sam', heure: '', duree: 0, actif: false },
+                { nom: 'Dim', heure: '', duree: 0, actif: false }
+            ],
+            
+            results: {
+                debit: 0,
+                debitM3: '0.00',
+                pression: 0,
+                hmt: 0,
+                pump: { flow: '0', hmt: 0, power: 0 },
+                collecteur: { mm: 25, pouces: '3/4"' },
+                branches: [],
+                inventory: [],
+                conso: { eauMois: 0, elecMois: 0, coutMois: 0, coutSaison: 0 }
+            },
+            
+            get needsPump() { return this.source.type !== 'reseau'; },
+            
+            get totalPoints() {
+                return this.parcelles.reduce((s, p) => 
+                    s + p.plantes.reduce((ps, pl) => ps + (pl.nombre || 0), 0), 0);
+            },
+            
+            get totalLongueur() {
+                return Math.round(this.parcelles.reduce((s, p) => 
+                    s + p.plantes.reduce((ps, pl) => ps + ((pl.nombre - 1) * (pl.ecart || 40) / 100), 0), 0));
+            },
+            
+            get totalArrosageMin() {
+                return this.planning.reduce((s, j) => s + (j.actif ? (j.duree || 0) : 0), 0);
+            },
+            
+            get volumeSemaine() {
+                const debitTotal = this.totalPoints * this.config.debitGoutteur;
+                return (this.totalArrosageMin / 60) * debitTotal;
+            },
+            
+            get pumpOptions() {
+                const baseFlow = this.totalPoints * this.config.debitGoutteur / 1000;
+                const baseHmt = this.getSourceHauteur() + 15 + 0.065 * this.totalLongueur;
+                return [
+                    { label: 'Économique', flow: (baseFlow * 1.1).toFixed(2), hmt: Math.round(baseHmt), power: ENGINE.power(baseFlow * 1.1, baseHmt) },
+                    { label: 'Recommandée', flow: (baseFlow * 1.2).toFixed(2), hmt: Math.round(baseHmt + 5), power: ENGINE.power(baseFlow * 1.2, baseHmt + 5) },
+                    { label: 'Confort', flow: (baseFlow * 1.3).toFixed(2), hmt: Math.round(baseHmt + 10), power: ENGINE.power(baseFlow * 1.3, baseHmt + 10) }
+                ];
+            },
+            
+            get canProceed() {
+                if (this.step === 0) return true;
+                if (this.step === 1) return this.totalPoints > 0;
+                return true;
+            },
+            
+            init() { this.calculate(); },
+            
+            getSourceHauteur() {
+                if (this.source.type === 'puits') return this.source.profondeur || 10;
+                if (this.source.type === 'forage') return this.source.profondeur || 25;
+                if (this.source.type === 'etang') return this.source.hauteur || 2;
+                return 0;
+            },
+            
+            addParcelle() {
+                const id = Math.max(...this.parcelles.map(p => p.id), 0) + 1;
+                this.parcelles.push({ id, nom: '', plantes: [{ type: 'tomates', nombre: 10, ecart: 50 }] });
+            },
+            
+            removeParcelle(i) { this.parcelles.splice(i, 1); },
+            
+            addPlante(parcelle) {
+                parcelle.plantes.push({ type: 'tomates', nombre: 10, ecart: 50 });
+            },
+            
+            updatePlanteDefaults(plante) {
+                const type = this.plantesTypes.find(p => p.id === plante.type);
+                if (type) plante.ecart = type.ecart;
+            },
+            
+            nextStep() {
+                if (this.step < 3) {
+                    this.step++;
+                    if (this.step > 1) this.calculate();
+                }
+            },
+            
+            prevStep() { if (this.step > 1) this.step--; },
+            restart() { this.step = 0; },
+            
+            calculate() {
+                const E = ENGINE;
+                const debitTotal = this.totalPoints * this.config.debitGoutteur;
+                
+                // Besoins
+                this.results.debit = debitTotal;
+                this.results.debitM3 = (debitTotal / 1000).toFixed(2);
+                
+                const hauteur = this.getSourceHauteur();
+                const hmt = E.hmt(hauteur, this.totalLongueur);
+                this.results.hmt = Math.round(hmt);
+                this.results.pression = (hmt / 10).toFixed(1);
+                
+                // Pompe
+                if (this.needsPump && this.pumpOptions[this.config.pumpChoice]) {
+                    const opt = this.pumpOptions[this.config.pumpChoice];
+                    this.results.pump = { flow: opt.flow, hmt: opt.hmt, power: opt.power };
+                }
+                
+                // Collecteur
+                const mainD = E.findDiameter(debitTotal);
+                this.results.collecteur = { mm: mainD.ext, pouces: mainD.pouces };
+                
+                // Branches
+                this.results.branches = this.parcelles.map(p => {
+                    const pFlow = p.plantes.reduce((s, pl) => s + pl.nombre * this.config.debitGoutteur, 0);
+                    const d = E.findDiameter(pFlow);
+                    const longueur = Math.round(p.plantes.reduce((s, pl) => s + ((pl.nombre - 1) * pl.ecart / 100), 0));
+                    return { mm: d.ext, pouces: d.pouces, longueur };
+                });
+                
+                // Inventaire
+                const nbSousBranches = this.parcelles.reduce((s, p) => s + p.plantes.length, 0);
+                this.results.inventory = [
+                    { name: 'Tuyau collecteur PE', qty: '~5m', size: 'Ø' + mainD.ext + 'mm' },
+                    { name: 'Tuyau branches PE', qty: this.parcelles.length + '×', size: 'Ø' + (this.results.branches[0]?.mm || 25) + 'mm' },
+                    { name: 'Tuyau Ø16 goutte-à-goutte', qty: this.totalLongueur + 'm', size: 'PE' },
+                    { name: 'Té de dérivation', qty: this.parcelles.length, size: mainD.ext + '→' + (this.results.branches[0]?.mm || 25) },
+                    { name: 'Raccord Ø16', qty: nbSousBranches * 2, size: '' },
+                    { name: 'Bouchons Ø16', qty: nbSousBranches, size: '' },
+                    { name: 'Goutteurs', qty: this.totalPoints, size: this.config.debitGoutteur + ' L/h' },
+                    { name: 'Filtre', qty: 1, size: '120 mesh' }
+                ];
+                if (this.needsPump) {
+                    this.results.inventory.push({ name: 'Pompe', qty: 1, size: this.results.pump.power + 'W' });
+                }
+                
+                // Consommation
+                const eauSemaine = this.volumeSemaine / 1000; // m³
+                const eauMois = eauSemaine * 4.33;
+                const elecMois = this.needsPump ? (this.totalArrosageMin / 60 * 4.33 * this.results.pump.power / 1000) : 0;
+                
+                let coutMois = 0;
+                if (this.source.type === 'reseau') {
+                    coutMois = eauMois * this.config.prixEau;
+                } else {
+                    coutMois = elecMois * this.config.prixKwh;
+                }
+                
+                this.results.conso = {
+                    eauMois: eauMois.toFixed(1),
+                    elecMois: elecMois.toFixed(1),
+                    coutMois: coutMois.toFixed(2),
+                    coutSaison: (coutMois * 6).toFixed(2)
+                };
+            }
+        };
+    }
+    </script>
+</body>
+</html>
